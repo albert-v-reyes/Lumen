@@ -225,3 +225,5 @@ class SecondScreenTest {
         ShadowLooper.idleMainLooper()
     }
 }
+
+private const val LAUNCH_DISPLAY = "android.activity.launchDisplayId"
