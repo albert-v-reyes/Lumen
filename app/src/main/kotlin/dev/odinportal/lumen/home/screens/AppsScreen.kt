@@ -108,10 +108,11 @@ fun AppsScreen(controller: ShellController, entry: BackStackEntry) {
     val gameIds = remember(games, hiddenGames) { games.mapTo(HashSet()) { it.id } + hiddenGames.filterNot { it.isRemoved }.map { it.id } }
     val focusedApp = list.getOrNull(focused)
     val pinLabel = focusedApp?.let { appPinLabel(it.packageName, gameIds, pinnedApps) }
-    // the second screen's dock (the AYN Thor's lower panel): only with a second screen
+    // the second screen's dock (the AYN Thor's lower panel): only with a second screen, shown (Settings > Second screen)
     val secondDisplay by controller.deps.secondDisplay.collectAsStateWithLifecycle()
+    val uiSettings by controller.deps.uiSettings.collectAsStateWithLifecycle()
     val dockApps by controller.deps.preferences.dockApps.collectAsStateWithLifecycle()
-    val dockLabel = focusedApp?.takeIf { secondDisplay }?.let { SecondScreenDock.label(dockApps, it.packageName) }
+    val dockLabel = focusedApp?.takeIf { secondDisplay && uiSettings.secondScreen }?.let { SecondScreenDock.label(dockApps, it.packageName) }
 
     ScreenInput(controller, entry) { action, _ ->
         when (action) {

@@ -364,7 +364,7 @@ open class ScreenshotTest {
 
     /** With a second screen (the AYN Thor): L3 adds the focused app to the second screen's dock. */
     @Test
-    fun appsSecondScreen() = shoot("apps-second-screen", secondDisplay = true) { showSampleApps() }
+    fun appsSecondScreen() = shoot("apps-second-screen", secondDisplay = true, settings = UiSettings(secondScreen = true)) { showSampleApps() }
 
     @Test
     fun appsScrolled() = shoot("apps-scrolled", afterSettle = List(4) { InputAction.DOWN } + InputAction.RIGHT) { showSampleApps(count = 33) }
