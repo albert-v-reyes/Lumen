@@ -362,6 +362,10 @@ open class ScreenshotTest {
     @Test
     fun apps() = shoot("apps") { showSampleApps() }
 
+    /** With a second screen (the AYN Thor): L3 adds the focused app to the second screen's dock. */
+    @Test
+    fun appsSecondScreen() = shoot("apps-second-screen", secondDisplay = true) { showSampleApps() }
+
     @Test
     fun appsScrolled() = shoot("apps-scrolled", afterSettle = List(4) { InputAction.DOWN } + InputAction.RIGHT) { showSampleApps(count = 33) }
 
@@ -641,6 +645,7 @@ open class ScreenshotTest {
         games: List<GameEntry>? = null,
         pcHosts: dev.odinportal.lumen.core.pchost.PcHosts = dev.odinportal.lumen.core.pchost.NoPcHosts,
         appIcons: Map<String, Int> = emptyMap(),
+        secondDisplay: Boolean = false,
         setUpNavigation: ShellController.() -> Unit = {},
     ) {
         installAppIcons(appIcons)
@@ -667,6 +672,7 @@ open class ScreenshotTest {
             gameNativeCompat = dev.odinportal.lumen.home.fakes.FakeGameNativeCompat(
                 if (compat) mapOf("STEAM_2062430" to dev.odinportal.lumen.core.library.GameNativeVerdict.WORKS) else emptyMap(),
             ),
+            secondDisplay = secondDisplay,
         )
         shell.metadata.ingest.value = ingest
         shell.settings.state.value = settings

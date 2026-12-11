@@ -29,6 +29,18 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --console=plain
 
+      - name: Publish screenshots
+        if: always()
+        run: |
+          shots=app/build/screenshots
+          ls $shots/second-screen-dock*.png $shots/apps-second-screen.png || exit 0
+          mkdir /tmp/shots && cp $shots/second-screen-dock*.png $shots/apps-second-screen.png /tmp/shots/
+          cd /tmp/shots
+          git init -q -b dock-screenshots
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Screenshots for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" dock-screenshots
+
       - name: Build
         run: ./gradlew :app:assembleDebug --console=plain
 
@@ -39,7 +51,7 @@ jobs:
           tag="dock-${GITHUB_SHA::7}"
           apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           cp "$apk" "Lumen-dock-${GITHUB_SHA::7}.apk"
-          gh release create "$tag" "Lumen-dock-${GITHUB_SHA::7}.apk" \
+          gh release create "$tag" "Lumen-dock-${GITHUB_SHA::7}.apk" app/build/screenshots/second-screen-dock*.png app/build/screenshots/apps-second-screen.png \
             --target "$GITHUB_SHA" --prerelease \
             --title "Lumen with second screen dock (${GITHUB_SHA::7})" \
             --notes "Debug build (dev.odinportal.lumen.home.dev): installs beside Lumen. Apps > L3 adds the focused app to the second screen's dock; tap it on the lower screen to open it there."

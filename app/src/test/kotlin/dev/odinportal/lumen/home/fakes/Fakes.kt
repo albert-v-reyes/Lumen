@@ -817,6 +817,7 @@ class FakeShell(
     val gameNativeCompat: FakeGameNativeCompat = FakeGameNativeCompat(),
     val pcHosts: dev.odinportal.lumen.core.pchost.PcHosts = dev.odinportal.lumen.core.pchost.NoPcHosts,
     val gameNativeDetection: dev.odinportal.lumen.home.shell.GameNativeDetection = dev.odinportal.lumen.home.shell.NoGameNativeDetection,
+    secondDisplay: Boolean = false,
 ) {
     val systemActions = FakeSystemActions()
     val library = FakeLibraryRepository(games)
@@ -871,6 +872,7 @@ class FakeShell(
         retro = retro,
         gameNativeCompat = gameNativeCompat,
         pcHosts = pcHosts,
+        secondDisplay = MutableStateFlow(secondDisplay),
         gameNativeDetection = gameNativeDetection,
     )
 }
