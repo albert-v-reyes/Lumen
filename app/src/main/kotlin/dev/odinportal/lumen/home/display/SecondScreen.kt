@@ -3,7 +3,9 @@ package dev.odinportal.lumen.home.display
 import android.app.Activity
 import android.app.ActivityOptions
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Handler
@@ -18,8 +20,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** A display Android reports, as much of it as [SecondScreenPick] needs. */
 data class DisplayCandidate(val id: Int, val presentation: Boolean, val private: Boolean)
@@ -53,6 +57,12 @@ object SecondScreenPick {
         homeGame != null -> SecondScreenContent(homeGame, playing = false)
         else -> null
     }
+
+    /**
+     * Whether Lumen in front must (re)start the second screen on [target]: it isn't up there, or it is but something
+     * covers it (an app opened from the dock, the display's own home after Home on that screen).
+     */
+    fun needsShowing(target: Int?, shownOn: Int?, visible: Boolean): Boolean = target != null && (shownOn != target || !visible)
 }
 
 /**
@@ -106,6 +116,10 @@ class SecondScreen(
     var shownOn: Int? = null
         private set
 
+    /** Whether [SecondScreenActivity] is visible on [shownOn] (started), not covered by another app. */
+    @Volatile
+    private var visible = false
+
     private val listener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = refresh()
 
@@ -116,6 +130,9 @@ class SecondScreen(
 
     init {
         runCatching { displayManager?.registerDisplayListener(listener, Handler(Looper.getMainLooper())) }
+        // Lumen is the second screen's home only while it shows there: else Home on that screen opens the device's own
+        val appContext = context.applicationContext
+        scope.launch { target.map { it != null }.distinctUntilChanged().collect { setHomeEnabled(appContext, it) } }
     }
 
     /** Lumen's window moved to another display ([LumenDisplay] already updated). */
@@ -135,9 +152,10 @@ class SecondScreen(
     /** Starts the second screen from Lumen's [activity] (in front) when it belongs on a display and isn't there yet. */
     fun showFrom(activity: Activity) {
         val id = target.value ?: return
-        if (shownOn == id) return
+        if (!SecondScreenPick.needsShowing(id, shownOn, visible)) return
+        // up but covered: the same instance (single instance) comes back to the front of its display
         val intent = Intent(activity, SecondScreenActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         val started = runCatching { activity.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle()) }
             .onFailure { Log.w(TAG, "second screen not started on display $id", it) }
             .isSuccess
@@ -181,7 +199,12 @@ class SecondScreen(
     internal fun detach(displayId: Int) {
         if (shownOn != displayId) return
         shownOn = null
+        visible = false
         MainDisplayLaunch.pinned = false
+    }
+
+    internal fun setVisible(displayId: Int, isVisible: Boolean) {
+        if (shownOn == displayId) visible = isVisible
     }
 
     private fun refresh() {
@@ -199,6 +222,18 @@ class SecondScreen(
 
         /** Marks [refocusIntent]: not the player's doing, so MainActivity takes it as nothing more than focus. */
         const val EXTRA_REFOCUS = "dev.odinportal.lumen.extra.REFOCUS"
+
+        /** [SecondScreenHomeActivity]'s alias with the second screen's home category, off in the manifest. */
+        private const val HOME_ALIAS = "dev.odinportal.lumen.home.display.SecondScreenHome"
+
+        private fun setHomeEnabled(context: Context, enabled: Boolean) {
+            val component = ComponentName(context.packageName, HOME_ALIAS)
+            val state = if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+            runCatching {
+                val pm = context.packageManager
+                if (pm.getComponentEnabledSetting(component) != state) pm.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+            }.onFailure { Log.w(TAG, "second screen home not ${if (enabled) "enabled" else "disabled"}", it) }
+        }
 
         fun refocusIntent(context: Context): Intent = Intent(context, dev.odinportal.lumen.home.MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)

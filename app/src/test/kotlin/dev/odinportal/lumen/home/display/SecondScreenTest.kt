@@ -177,6 +177,51 @@ class SecondScreenTest {
         assertNull(second.shownOn)
         shadowOf(app.mainLooper).idle()
     }
-}
 
-private const val LAUNCH_DISPLAY = "android.activity.launchDisplayId"
+    /**
+     * Device check (Thor, 2026-12-11): Home on the lower panel after an app opened from the dock showed the device's own
+     * drawer. Lumen is that screen's home (its alias on) only while the second screen shows there.
+     */
+    @Test
+    fun lumenIsTheSecondScreensHomeOnlyWhileItShows() {
+        val app = RuntimeEnvironment.getApplication()
+        val settings = MutableStateFlow(UiSettings(secondScreen = true))
+        val alias = android.content.ComponentName(app.packageName, "dev.odinportal.lumen.home.display.SecondScreenHome")
+        val pm = app.packageManager
+        val added = ShadowDisplayManager.addDisplay("w800dp-h480dp")
+        ShadowLooper.idleMainLooper()
+        SecondScreen(app, LumenDisplay(), settings, scope)
+        ShadowLooper.idleMainLooper()
+        assertEquals(android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(alias))
+        settings.value = UiSettings(secondScreen = false)
+        ShadowLooper.idleMainLooper()
+        assertEquals(android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, pm.getComponentEnabledSetting(alias))
+        ShadowDisplayManager.removeDisplay(added)
+        ShadowLooper.idleMainLooper()
+    }
+
+    /** Covered on its display (Home there, or a dock app): Lumen in front brings the same second screen back. */
+    @Test
+    fun aCoveredSecondScreenComesBackWithLumen() {
+        val app = RuntimeEnvironment.getApplication()
+        val second = SecondScreen(app, LumenDisplay(), MutableStateFlow(UiSettings(secondScreen = true)), scope)
+        val added = ShadowDisplayManager.addDisplay("w800dp-h480dp")
+        ShadowLooper.idleMainLooper()
+        assertTrue(second.attach(added))
+        second.setVisible(added, true)
+        val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        second.showFrom(activity)
+        assertNull(shadowOf(activity).nextStartedActivityForResult)
+
+        second.setVisible(added, false)
+        second.showFrom(activity)
+        val started = shadowOf(activity)
+        started.nextStartedActivityForResult // Lumen taking focus back
+        val screen = started.nextStartedActivityForResult
+        assertEquals(SecondScreenActivity::class.java.name, screen.intent.component?.className)
+        assertTrue(screen.intent.flags and android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT != 0)
+        second.detach(added)
+        ShadowDisplayManager.removeDisplay(added)
+        ShadowLooper.idleMainLooper()
+    }
+}

@@ -128,6 +128,30 @@
             android:taskAffinity="dev.odinportal.lumen.secondscreen"
             android:theme="@style/Theme.Lumen.SecondScreen" />
 
+        <!-- The second screen's home: Home on that screen comes back to Lumen's view, not the device's own drawer.
+             Android needs a home there that can have more than one instance (standard launch mode). The alias holds
+             the category and is turned on in code only while the second screen is shown. -->
+        <activity
+            android:name=".display.SecondScreenHomeActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|colorMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:taskAffinity="dev.odinportal.lumen.secondscreenhome"
+            android:theme="@style/Theme.Lumen.SecondScreen" />
+
+        <activity-alias
+            android:name=".display.SecondScreenHome"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".display.SecondScreenHomeActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.SECONDARY_HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".MoonlightPinActivity"
             android:excludeFromRecents="true"

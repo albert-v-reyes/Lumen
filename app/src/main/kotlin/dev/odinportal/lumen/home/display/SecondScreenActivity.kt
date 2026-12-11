@@ -53,29 +53,42 @@ import kotlinx.coroutines.launch
  * ([SecondScreenDock]) has apps, a tap opening one on this screen. It closes when it isn't where [SecondScreen.target]
  * says (the display went, the setting was turned off, Android moved it).
  */
-class SecondScreenActivity : ComponentActivity() {
+open class SecondScreenActivity : ComponentActivity() {
     private var attachedTo: Int? = null
+
+    /** [SecondScreenHomeActivity]: the second screen's home, started by Android, not by [SecondScreen.showFrom]. */
+    protected open val isHome: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         val graph = LumenApp.graph(this)
         val second = graph.secondScreen
         val displayId = display.displayId
+        if (isHome) {
+            // a home takes keys and touches as any home does: Android gives it focus on its own
+            attachedTo = displayId
+            showContent(graph, second, alwaysTouchable = true)
+            return
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         if (!second.attach(displayId)) {
             finish()
             return
         }
         attachedTo = displayId
+        lifecycleScope.launch { second.target.collect { if (it != displayId) close() } }
+        showContent(graph, second, alwaysTouchable = false)
+    }
+
+    private fun showContent(graph: dev.odinportal.lumen.home.AppGraph, second: SecondScreen, alwaysTouchable: Boolean) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        lifecycleScope.launch { second.target.collect { if (it != displayId) close() } }
         // touches only with a dock to tap: without one the panel stays as it was, display only
         val dockApps = graph.shellPreferences.dockApps
-        lifecycleScope.launch {
+        if (!alwaysTouchable) lifecycleScope.launch {
             dockApps.collect { apps ->
                 if (apps.isEmpty()) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
@@ -111,12 +124,29 @@ class SecondScreenActivity : ComponentActivity() {
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
         if (!isTopResumedActivity || attachedTo == null) return
-        if (!LumenApp.graph(this).secondScreen.onSecondScreenFocused(this)) close()
+        val second = LumenApp.graph(this).secondScreen
+        // the home can hold focus (it takes keys), so behind a game it stays; Lumen in front takes focus back
+        if (isHome) {
+            if (second.isLumenInFront) second.refocusLumen(this)
+            return
+        }
+        if (!second.onSecondScreenFocused(this)) close()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!isHome) attachedTo?.let { LumenApp.graph(this).secondScreen.setVisible(it, true) }
+    }
+
+    override fun onStop() {
+        if (!isHome) attachedTo?.let { LumenApp.graph(this).secondScreen.setVisible(it, false) }
+        super.onStop()
     }
 
     /** Android moves a removed display's tasks to the main display: this one never stays there. */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (isHome) return
         if (attachedTo != null && display.displayId != attachedTo) close()
     }
 

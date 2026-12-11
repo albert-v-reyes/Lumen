@@ -33,3 +33,19 @@ class SecondScreenDockTest {
         assertEquals(listOf("c", "a"), SecondScreenDock.shown(listOf("c", "b", "a", "c")) { it in installed })
     }
 }
+
+/** Lumen in front brings the second screen back when it isn't up, or is up but covered (Home on that screen). */
+class SecondScreenNeedsShowingTest {
+    @Test
+    fun `shows when not up, when covered, or on another display`() {
+        org.junit.Assert.assertTrue(SecondScreenPick.needsShowing(target = 2, shownOn = null, visible = false))
+        org.junit.Assert.assertTrue(SecondScreenPick.needsShowing(target = 2, shownOn = 2, visible = false))
+        org.junit.Assert.assertTrue(SecondScreenPick.needsShowing(target = 2, shownOn = 3, visible = true))
+    }
+
+    @Test
+    fun `leaves it when up and visible, or with no target`() {
+        org.junit.Assert.assertFalse(SecondScreenPick.needsShowing(target = 2, shownOn = 2, visible = true))
+        org.junit.Assert.assertFalse(SecondScreenPick.needsShowing(target = null, shownOn = null, visible = false))
+    }
+}
