@@ -379,6 +379,11 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     override fun setPinnedApps(ids: List<String>) {
         pinned.value = ids.toList()
     }
+    val dock = MutableStateFlow<List<String>>(emptyList())
+    override val dockApps: StateFlow<List<String>> = dock
+    override fun setDockApps(packages: List<String>) {
+        dock.value = packages.toList()
+    }
     override fun setCardOrder(keys: List<String>) {
         cards.value = keys.toList()
     }

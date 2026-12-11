@@ -169,6 +169,10 @@ interface ShellPreferences {
     val pinnedApps: StateFlow<List<String>>
     fun setPinnedApps(ids: List<String>)
 
+    /** Apps on the second screen's dock (the AYN Thor's lower panel), by package name, in the order added. */
+    val dockApps: StateFlow<List<String>>
+    fun setDockApps(packages: List<String>)
+
     /** The home's tabs in the order the player set (tab names, [HomeTab.name]); empty: as Lumen shows them. */
     val tabOrder: StateFlow<List<String>>
     fun setTabOrder(names: List<String>)

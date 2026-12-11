@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.zIndex
+import dev.odinportal.lumen.home.display.SecondScreenDock
 import dev.odinportal.lumen.home.images.LumenImages
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
@@ -77,7 +78,8 @@ import dev.odinportal.lumen.home.theme.LumenShapes
 /**
  * Every app on the device, from the menu's Apps, as a console's All apps page (user, 2026-12-05), with no header (user, 2026-12-07):
  * square tiles five across, each filled with the app's own art; the focused tile grows a little, takes the ring and
- * shows the name. A opens an app, Y adds it to the games, View pins it to Home (or unpins it), B goes back.
+ * shows the name. A opens an app, Y adds it to the games, View pins it to Home (or unpins it), L3 adds it to the second
+ * screen's dock (or takes it off) when there is a second screen, B goes back.
  */
 @Composable
 fun AppsScreen(controller: ShellController, entry: BackStackEntry) {
@@ -106,6 +108,10 @@ fun AppsScreen(controller: ShellController, entry: BackStackEntry) {
     val gameIds = remember(games, hiddenGames) { games.mapTo(HashSet()) { it.id } + hiddenGames.filterNot { it.isRemoved }.map { it.id } }
     val focusedApp = list.getOrNull(focused)
     val pinLabel = focusedApp?.let { appPinLabel(it.packageName, gameIds, pinnedApps) }
+    // the second screen's dock (the AYN Thor's lower panel): only with a second screen
+    val secondDisplay by controller.deps.secondDisplay.collectAsStateWithLifecycle()
+    val dockApps by controller.deps.preferences.dockApps.collectAsStateWithLifecycle()
+    val dockLabel = focusedApp?.takeIf { secondDisplay }?.let { SecondScreenDock.label(dockApps, it.packageName) }
 
     ScreenInput(controller, entry) { action, _ ->
         when (action) {
@@ -124,6 +130,12 @@ fun AppsScreen(controller: ShellController, entry: BackStackEntry) {
                     UNPIN_FROM_HOME -> controller.unpinAppFromHome(GameIds.android(app.packageName), app.label, app.packageName)
                     else -> return@ScreenInput false
                 }
+            }
+            InputAction.LEFT_STICK_PRESS -> {
+                val app = focusedApp ?: return@ScreenInput false
+                if (dockLabel == null) return@ScreenInput false
+                controller.deps.preferences.setDockApps(SecondScreenDock.toggle(dockApps, app.packageName))
+                controller.sounds.play(UiSound.CONFIRM)
             }
             // Y searches by name, as the PS5's All apps
             InputAction.ALT -> {
@@ -163,6 +175,7 @@ fun AppsScreen(controller: ShellController, entry: BackStackEntry) {
         HintSet(
             left = listOf(Hint(InputAction.BACK, if (searchField.keyboardUp) "Hide keyboard" else if (searching) "End search" else "Back")),
             right = listOfNotNull(
+                dockLabel?.let { Hint(InputAction.LEFT_STICK_PRESS, it) },
                 pinLabel?.let { Hint(InputAction.OPTIONS, it) },
                 Hint(InputAction.INFO, "Add to games").takeIf { list.isNotEmpty() },
                 Hint(InputAction.ALT, "Search"),

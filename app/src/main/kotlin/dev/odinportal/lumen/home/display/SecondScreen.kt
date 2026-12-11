@@ -205,3 +205,31 @@ class SecondScreen(
             .putExtra(EXTRA_REFOCUS, true)
     }
 }
+
+/**
+ * The second screen's dock (user, 2026-12-10: a trackpad or keyboard app a tap away on the Thor's lower panel, as
+ * Cocoon's home shortcuts): apps added from Apps, by package name, opened on that screen with a tap. Kept free of
+ * Android so it can be tested.
+ */
+object SecondScreenDock {
+    const val MAX_APPS = 6
+    const val ADD = "Add to second screen"
+    const val REMOVE = "Remove from second screen"
+
+    /** [packageName] added to the end of [dock], or taken off it; a full dock takes no more. */
+    fun toggle(dock: List<String>, packageName: String): List<String> = when {
+        packageName in dock -> dock - packageName
+        dock.size >= MAX_APPS -> dock
+        else -> dock + packageName
+    }
+
+    /** The Apps page's hint for [packageName]: Remove when it is on the dock, Add while there is room, else none. */
+    fun label(dock: Collection<String>, packageName: String): String? = when {
+        packageName in dock -> REMOVE
+        dock.size >= MAX_APPS -> null
+        else -> ADD
+    }
+
+    /** The dock's apps that can still be opened ([installed]), in order, each once. */
+    fun shown(dock: List<String>, installed: (String) -> Boolean): List<String> = dock.distinct().filter(installed)
+}
