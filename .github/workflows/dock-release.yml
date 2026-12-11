@@ -60,19 +60,26 @@ jobs:
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Screenshots for ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" dock-screenshots
 
+      # one debug key for every build (Android's stock debug credentials), so each APK updates the last; a version
+      # that grows with every run, the same as the release tag, so Obtainium sees each new build as an update
       - name: Build
-        run: ./gradlew :app:assembleDebug --console=plain
+        run: |
+          mkdir -p ~/.android && cp ci/dock-debug.keystore ~/.android/debug.keystore
+          sed -i -E "s/versionCode = [0-9]+/versionCode = $((1000 + GITHUB_RUN_NUMBER))/; s/versionName = \"([^\"]+)\"/versionName = \"\1-dock.${GITHUB_RUN_NUMBER}\"/" app/build.gradle.kts
+          grep -E "versionCode|versionName" app/build.gradle.kts
+          ./gradlew :app:assembleDebug --console=plain
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="dock-${GITHUB_SHA::7}"
+          version=$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)-dev
+          tag="$version"
           apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
-          cp "$apk" "Lumen-dock-${GITHUB_SHA::7}.apk"
-          gh release create "$tag" "Lumen-dock-${GITHUB_SHA::7}.apk" app/build/screenshots/second-screen-dock*.png app/build/screenshots/apps-second-screen.png \
+          cp "$apk" "Lumen-dock-$version.apk"
+          gh release create "$tag" "Lumen-dock-$version.apk" app/build/screenshots/second-screen-dock*.png app/build/screenshots/apps-second-screen.png \
             --target "$GITHUB_SHA" --prerelease \
-            --title "Lumen with second screen dock (${GITHUB_SHA::7})" \
+            --title "Lumen $version (${GITHUB_SHA::7})" \
             --notes "Debug build (dev.odinportal.lumen.home.dev): installs beside Lumen. Apps > L3 adds the focused app to the second screen's dock; tap it on the lower screen to open it there."
 
       - name: Upload reports
